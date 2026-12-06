@@ -2,7 +2,7 @@
 // ---- 유입 추적: 쇼핑몰 링크에 UTM, GA4 이벤트 ----
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname); // 내 맥에서만 검수 기능
 if (!LOCAL) document.documentElement.classList.add('prod');
-const GA_ID = ''; // GA4 측정 ID(G-XXXX)를 넣으면 켜져요
+const GA_ID = 'G-PFFLKE1XQZ'; // GA4 측정 ID(G-XXXX)를 넣으면 켜져요
 function out(url, where) {
   try {
     const u = new URL(url);
@@ -18,7 +18,7 @@ document.addEventListener('click', (e) => {
   if (!a || !window.gtag) return;
   gtag('event', 'outbound_click', { brand: a.dataset.brand || '', product_id: a.dataset.out, place: a.dataset.place || '', kind: KIND, link_url: a.href });
 });
-if (GA_ID) {
+if (GA_ID && !LOCAL) {
   const g = document.createElement('script'); g.async = true; g.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.appendChild(g);
   window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); };
   gtag('js', new Date()); gtag('config', GA_ID);
