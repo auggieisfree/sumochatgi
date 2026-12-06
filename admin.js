@@ -62,7 +62,7 @@ async function report(body, realtime) {
   });
 }
 const safe = (p) => p.catch((e) => { if (e.status === 401) throw e; console.warn(e); return { err: e.message }; });
-const top = (dim, ev, limit = 10, metric = 'eventCount') => safe(report({
+const topBy = (dim, ev, limit = 10, metric = 'eventCount') => safe(report({
   dimensions: [{ name: dim }], metrics: [{ name: metric }], dimensionFilter: ev ? evFilter(ev) : undefined,
   orderBys: [{ metric: { metricName: metric }, desc: true }], limit,
 }));
@@ -77,15 +77,15 @@ async function load() {
       report({ dimensions: [{ name: 'date' }], metrics: [{ name: 'activeUsers' }, { name: 'sessions' }], orderBys: [{ dimension: { dimensionName: 'date' } }], limit: 100 }),
       safe(report({ dimensions: [{ name: 'sessionSourceMedium' }], metrics: [{ name: 'sessions' }], orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 10 })),
       safe(report({ dimensions: [{ name: 'deviceCategory' }], metrics: [{ name: 'activeUsers' }], orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }] })),
-      top('customEvent:brand', 'outbound_click', 15),
-      top('customEvent:product_id', 'outbound_click', 10),
-      top('customEvent:product_id', 'view_item', 10),
-      top('customEvent:color', 'select_color', 13),
-      top('searchTerm', 'search', 15),
-      top('customEvent:product_id', 'add_to_wishlist', 10),
+      topBy('customEvent:brand', 'outbound_click', 15),
+      topBy('customEvent:product_id', 'outbound_click', 10),
+      topBy('customEvent:product_id', 'view_item', 10),
+      topBy('customEvent:color', 'select_color', 13),
+      topBy('searchTerm', 'search', 15),
+      topBy('customEvent:product_id', 'add_to_wishlist', 10),
       safe(report({ dimensions: [{ name: 'customEvent:filter_type' }, { name: 'customEvent:filter_value' }], metrics: [{ name: 'eventCount' }], dimensionFilter: evFilter('use_filter'), orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }], limit: 15 })),
-      top('customEvent:kind', 'view_item', 5),
-      top('customEvent:place', 'outbound_click', 5),
+      topBy('customEvent:kind', 'view_item', 5),
+      topBy('customEvent:place', 'outbound_click', 5),
       safe(report({ dimensions: [{ name: 'city' }], metrics: [{ name: 'activeUsers' }], orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }], limit: 8 })),
     ]);
     // 일별 쇼핑몰 이동
