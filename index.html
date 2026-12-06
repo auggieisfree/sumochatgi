@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>수모찾기 · 색으로 찾는 수모</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex"><!-- 정식 공개 때 이 줄 삭제 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hd">
+  <div class="hd-in">
+    <a href="#/" class="logo">수모찾기</a>
+    <form class="sbox" id="sf" role="search">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input name="q" id="q" placeholder="색이나 브랜드로 찾기" autocomplete="off">
+    </form>
+    <a href="#/likes" class="hd-like" aria-label="찜"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.6 4.5 7.1 4.5c2 0 3.4 1 4.9 2.8 1.5-1.8 2.9-2.8 4.9-2.8 3.5 0 5.6 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b id="likeN"></b></a>
+    <a href="#/about" class="hd-link">소개</a>
+  </div>
+  <nav class="kind"><a href="#/" data-k="cap" class="on">수모</a><a href="#/suit/" data-k="suit">수영복</a></nav>
+  <nav class="chips" id="chips" aria-label="색"></nav>
+</header>
+<main id="view" class="wrap"></main>
+<footer class="ft wrap">
+  <div><b>수모찾기</b> · 여러 브랜드 자사몰의 수모를 색깔별로 모아 보여 줘요. 구매는 각 쇼핑몰에서 해요.</div>
+  <div class="ft-l"><a href="#/about">소개 · 브랜드 등록 신청</a><a class="dev" href="#/review">수모 색 검수</a><a class="dev" href="#/suit/review">수영복 색 검수</a></div>
+  <div class="muted" id="updated"></div>
+</footer>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
