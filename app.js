@@ -18,6 +18,7 @@ document.addEventListener('click', (e) => {
   if (!a || !window.gtag) return;
   gtag('event', 'outbound_click', { brand: a.dataset.brand || '', product_id: a.dataset.out, place: a.dataset.place || '', kind: KIND, link_url: a.href });
 });
+function track(name, params = {}) { if (window.gtag) gtag('event', name, { kind: KIND, ...params }); }
 if (GA_ID && !LOCAL) {
   const g = document.createElement('script'); g.async = true; g.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.appendChild(g);
   window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); };
@@ -52,6 +53,7 @@ function toggleLike(p) {
   if (LIKES[p.id]) delete LIKES[p.id];
   else LIKES[p.id] = { kind: KIND, name: p.name, brand: p.brand, image: p.image, price: p.price, url: p.url, at: Date.now() };
   localStorage.setItem(LIKE_KEY, JSON.stringify(LIKES));
+  if (LIKES[p.id]) track('add_to_wishlist', { product_id: p.id, brand: p.brand, color: p.main || '' });
   document.querySelectorAll(`[data-like="${CSS.escape(p.id)}"]`).forEach((b) => b.classList.toggle('on', liked(p.id)));
   updateLikeCount();
   toast(liked(p.id) ? '찜했어요' : '찜 해제했어요');
@@ -230,9 +232,11 @@ function about() {
   ${CONTACT ? `<a class="buy" href="mailto:${CONTACT}?subject=${encodeURIComponent('[수모찾기] 브랜드 등록 신청')}">메일로 신청하기</a>` : '<span class="muted">신청 메일 주소 준비 중</span>'}</div></div>`;
 }
 
+let lastView = '';
 function openSheet(id) {
   const p = ALL.find((x) => x.id === id);
   if (!p) return;
+  if (lastView !== p.id) { lastView = p.id; track('view_item', { product_id: p.id, brand: p.brand, color: p.main || '' }); }
   const cs = p.fixed ? [[p.main, 100]] : (p.colors || []);
   const sim = [];
   for (const x of sortList(visible().filter((x) => x.main === p.main && x.brand !== p.brand && !x.soldout), p.main)) {
@@ -390,6 +394,7 @@ function scrollCur() { document.querySelector('.rv.cur')?.scrollIntoView({ block
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2200); }
 
 /* ───────── 라우팅 ───────── */
+let lastRoute = '', lastSearch = '';
 function route() {
   const h = decodeURIComponent(location.hash.slice(1) || '/');
   let [path, qs] = h.split('?');
@@ -400,9 +405,12 @@ function route() {
   $('#q').placeholder = KIND === 'suit' ? '색이나 브랜드로 수영복 찾기' : '색이나 브랜드로 수모 찾기';
   const params = new URLSearchParams(qs || '');
   let html, active = '';
+  const pv = KIND + path + (params.get('q') || '');
+  if (pv !== lastRoute) { lastRoute = pv; if (path.startsWith('/c/')) track('select_color', { color: path.slice(3) }); }
   if (path.startsWith('/c/')) { active = path.slice(3); html = listPage(active + ' ' + NOUN(), visible().filter((p) => inColor(p, active)), active); }
   else if (path === '/search') {
     const q = params.get('q') || ''; $('#q').value = q;
+    if (q && lastSearch !== KIND + q) { lastSearch = KIND + q; track('search', { search_term: q }); }
     const { colors, mat, words } = parseQuery(q);
     const th = THEMES.filter(([, r]) => r.test(q)).map(([k]) => k), pt = PATTERNS.filter(([, r]) => r.test(q)).map(([k]) => k);
     let l = visible().filter((p) => colors.every((c) => inColor(p, c)) && (!mat || p.mat === mat));
@@ -442,15 +450,15 @@ document.addEventListener('click', (e) => {
   if (c && c.dataset.k && c.dataset.k !== KIND) { location.hash = (c.dataset.k === 'suit' ? '/suit' : '') + '/?item=' + c.dataset.id; return; }
   if (c) { const [path, qs] = (location.hash.slice(1) || '/').split('?'); const ps = new URLSearchParams(qs || ''); ps.set('item', c.dataset.id); location.hash = path + '?' + ps; return; }
   if (e.target.closest('[data-close]') || e.target.id === 'sheet') { const [path, qs] = (location.hash.slice(1) || '/').split('?'); const ps = new URLSearchParams(qs || ''); ps.delete('item'); location.hash = path + (ps.toString() ? '?' + ps : ''); return; }
-  if (e.target.closest('[data-small]')) { st.small = !st.small; st.limit = 40; route(); return; }
-  const mb = e.target.closest('[data-mat]'); if (mb) { st.mat = mb.dataset.mat; st.limit = 40; route(); return; }
-  const tb = e.target.closest('[data-type]'); if (tb) { st.type = tb.dataset.type; st.limit = 40; route(); return; }
-  const pb = e.target.closest('[data-pat]'); if (pb) { st.pat = pb.dataset.pat; st.limit = 40; route(); return; }
-  const thb = e.target.closest('[data-theme]'); if (thb) { st.theme = thb.dataset.theme; st.limit = 40; route(); return; }
+  if (e.target.closest('[data-small]')) { st.small = !st.small; if (st.small) track('use_filter', { filter_type: '작은 브랜드만', filter_value: 'on' }); st.limit = 40; route(); return; }
+  const mb = e.target.closest('[data-mat]'); if (mb) { st.mat = mb.dataset.mat; if (st.mat) track('use_filter', { filter_type: '소재', filter_value: st.mat }); st.limit = 40; route(); return; }
+  const tb = e.target.closest('[data-type]'); if (tb) { st.type = tb.dataset.type; if (st.type) track('use_filter', { filter_type: '종류', filter_value: st.type }); st.limit = 40; route(); return; }
+  const pb = e.target.closest('[data-pat]'); if (pb) { st.pat = pb.dataset.pat; if (st.pat) track('use_filter', { filter_type: '무늬', filter_value: st.pat }); st.limit = 40; route(); return; }
+  const thb = e.target.closest('[data-theme]'); if (thb) { st.theme = thb.dataset.theme; if (st.theme) track('use_filter', { filter_type: '테마', filter_value: st.theme }); st.limit = 40; route(); return; }
   if (e.target.closest('[data-more]')) { st.limit += 40; route(); }
 });
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'sort') { st.sort = e.target.value; st.limit = 40; route(); }
+  if (e.target.id === 'sort') { st.sort = e.target.value; track('use_filter', { filter_type: '정렬', filter_value: st.sort }); st.limit = 40; route(); }
   if (e.target.id === 'rvc') { location.hash = B() + (e.target.value ? '/review?mode=color&c=' + encodeURIComponent(e.target.value) : '/review?mode=sample'); }
 });
 document.addEventListener('submit', (e) => { if (e.target.id === 'sf') { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = B() + '/search?q=' + encodeURIComponent(q); } });
