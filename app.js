@@ -123,7 +123,7 @@ const won = (n) => (n ? n.toLocaleString('ko-KR') + '원' : '');
 const bg = (c) => (HEX[c] === 'multi' ? MULTI_BG : HEX[c]);
 const isSmall = (p) => BR[p.brand]?.size === '소규모';
 const share = (p, c) => (p.colors || []).find((x) => x[0] === c)?.[1] || 0;
-const visible = () => ALL.filter((p) => !p.not_cap);
+const visible = () => ALL.filter((p) => !p.not_cap && !p.fashion); // 패션 수모는 지금 목록에서 숨김 (2026-12-11)
 
 function autoCols(p) {
   // 자동 판정으로 이 수모가 들어가는 색 목록 (대표색 먼저)
@@ -136,9 +136,10 @@ function autoCols(p) {
 }
 function applyOv(p) {
   const o = OV[p.id] || {};
-  p.main = p.pred; p.base = p.pred_base; p.not_cap = false; p.ok = false; p.fixed = false;
+  p.main = p.pred; p.base = p.pred_base; p.not_cap = false; p.fashion = false; p.ok = false; p.fixed = false;
   p.auto = autoCols(p); p.cols = p.auto;
   if (o.not_cap) p.not_cap = true;
+  if (o.fashion) p.fashion = true; // 패션 수모(귀덮개·보닛형). 나중에 필터로 따로 보여 줄 수 있게 분류만 해 둠 (2026-12-11)
   if (o.cols || o.main) { p.cols = o.cols || [o.main]; p.main = p.cols[0]; p.base = null; p.fixed = true; }
   if (o.ok) p.ok = true;
   p.mat = o.mat || MAT[p.id]?.m || AL[p.id]?.mat || null;

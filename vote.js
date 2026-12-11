@@ -115,7 +115,7 @@ function suitPool() {
   return mix(l.sort((a, b) => a.soldout - b.soldout || hash(a.id + day) - hash(b.id + day)));
 }
 function capPool() {
-  let l = CAPS.filter((p) => !p.not_cap && p.image);
+  let l = CAPS.filter((p) => !p.not_cap && !p.fashion && p.image);
   const c = VB.cc;
   if (c) l = l.filter((p) => inColor(p, c));
   if (VB.cq) { const w = VB.cq.toLowerCase(); l = l.filter((p) => (p.name + ' ' + p.brand).toLowerCase().includes(w)); }
