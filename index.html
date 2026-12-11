@@ -3,34 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>수모찾기 · 색으로 찾는 수모</title>
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex"><!-- 정식 공개 때 이 줄 삭제 -->
+<title>수꾸</title>
+<meta name="description" content="수영복에 맞는 수모, 색깔별로 모아 보고 골라 보기">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="수꾸">
+<meta property="og:title" content="수꾸 · 수영복 샀으면 수모도 맞춰야 수코디 완성">
+<meta property="og:description" content="이 수영복엔 어떤 수모? 골라줘!">
+<meta property="og:image" content="https://auggieisfree.github.io/sumochatgi/og.jpg"><!-- 상품 사진 말고 수꾸 이미지만 -->
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="referrer" content="strict-origin-when-cross-origin"><!-- 쇼핑몰이 수꾸에서 사진을 불러간다는 걸 알 수 있게 (2026-12-11). 막으면 그 사진은 안 보임 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=20261206b">
+<link rel="stylesheet" href="style.css?v=20261211193403">
 </head>
 <body>
 <header class="hd">
   <div class="hd-in">
-    <a href="#/" class="logo">수모찾기</a>
+    <a href="#/" class="logo">수꾸</a>
     <form class="sbox" id="sf" role="search">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input name="q" id="q" placeholder="색이나 브랜드로 찾기" autocomplete="off">
     </form>
     <a href="#/likes" class="hd-like" aria-label="찜"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.6 4.5 7.1 4.5c2 0 3.4 1 4.9 2.8 1.5-1.8 2.9-2.8 4.9-2.8 3.5 0 5.6 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b id="likeN"></b></a>
+    <a href="#/vote" class="hd-link hd-vote">골라줘</a>
     <a href="#/about" class="hd-link">소개</a>
   </div>
-  <nav class="kind"><a href="#/" data-k="cap" class="on">수모</a><a href="#/suit/" data-k="suit">수영복</a></nav>
-  <nav class="chips" id="chips" aria-label="색"></nav>
 </header>
+<div id="heroSlot" class="wrap"></div>
+<div class="chipbar">
+  <nav class="kind" hidden><a href="#/" data-k="cap" class="on">수모</a><a href="#/suit/" data-k="suit">수영복</a></nav><!-- 수영복 탭 숨김(2026-12-08) -->
+  <nav class="chips" id="chips" aria-label="색"></nav>
+</div>
 <main id="view" class="wrap"></main>
 <footer class="ft wrap">
-  <div><b>수모찾기</b> · 여러 브랜드 자사몰의 수모를 색깔별로 모아 보여 줘요. 구매는 각 쇼핑몰에서 해요.</div>
-  <div class="ft-l"><a href="#/about">소개 · 브랜드 등록 신청</a><a class="dev" href="#/review">수모 색 검수</a><a class="dev" href="#/suit/review">수영복 색 검수</a></div>
+  <div class="ft-l"><a href="#/about">소개 · 브랜드 등록 신청</a><a href="#/privacy"><b>개인정보처리방침</b></a><a class="dev" href="#/review">수모 색 검수</a></div>
   <div class="muted" id="updated"></div>
 </footer>
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=20261206b"></script>
+<script src="app.js?v=20261211193403"></script>
+<script src="vote.js?v=20261211193403"></script>
 </body>
 </html>

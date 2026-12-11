@@ -15,10 +15,28 @@ function out(url, where) {
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-out]');
-  if (!a || !window.gtag) return;
-  gtag('event', 'outbound_click', { brand: a.dataset.brand || '', product_id: a.dataset.out, place: a.dataset.place || '', kind: KIND, link_url: a.href });
+  if (!a) return;
+  track('outbound_click', { brand: a.dataset.brand || '', product_id: a.dataset.out, place: a.dataset.place || '', link_url: a.href.slice(0, 100), poll_id: a.dataset.poll || '', price: Number(a.dataset.price) || undefined });
 });
-function track(name, params = {}) { if (window.gtag) gtag('event', name, { kind: KIND, ...params }); }
+/* 여정(journey): 이 탭에서 사용자가 지금까지 뭘 찾았고 어디서 눌렀는지. 모든 이벤트에 같이 실어 보냄 */
+const JN = (() => { try { return JSON.parse(sessionStorage.getItem('sukku_j')) || {}; } catch { return {}; } })();
+function jn(patch) { Object.assign(JN, patch); try { sessionStorage.setItem('sukku_j', JSON.stringify(JN)); } catch {} }
+if (!JN.entry) jn({ entry: (location.hash.slice(1) || '/').split('?')[0].slice(0, 90), entry_ref: (document.referrer ? new URL(document.referrer).hostname : 'direct'), steps: 0 });
+function ctx() {
+  const f = typeof st !== 'undefined' ? [st.mat, st.type, st.pat, st.theme].filter(Boolean).join('|') : '';
+  return {
+    page_path: (() => { const p = (location.hash.slice(1) || '/').split('?')[0]; try { return decodeURIComponent(p).slice(0, 90); } catch { return p.slice(0, 90); } })(), // 지금 화면
+    list_name: JN.list || '',            // 지금 보고 있는 목록 (home / color:주황 / search:주황 수모 / like / vote ...)
+    ctx_search: JN.search || '',         // 이 방문에서 마지막 검색어
+    ctx_color: JN.color || '',           // 이 방문에서 마지막으로 고른 색
+    ctx_filters: f,                      // 켜진 필터 (소재|종류|무늬|테마)
+    ctx_sort: typeof st !== 'undefined' ? st.sort : '',
+    item_from: JN.from || '',            // 상품을 어디서 열었나 (list / hero / similar / like)
+    item_pos: JN.pos ?? '',              // 목록 몇 번째였나 (1부터)
+    entry_page: JN.entry || '', entry_ref: JN.entry_ref || '', step: JN.steps || 0,
+  };
+}
+function track(name, params = {}) { jn({ steps: (JN.steps || 0) + 1 }); if (window.gtag) gtag('event', name, { kind: KIND, ...ctx(), ...params }); }
 if (GA_ID && !LOCAL) {
   const g = document.createElement('script'); g.async = true; g.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.appendChild(g);
   window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); };
@@ -42,7 +60,7 @@ const SYN = {
   흰색: ['흰', '하양', '화이트', 'white', '아이보리'], 회색: ['회색', '그레이', 'gray', 'grey', '실버'],
   멀티: ['멀티', '패턴', '프린트', '무늬'],
 };
-const CONTACT = '';
+const CONTACT = 'kangdugong.studio@gmail.com';
 const MATS = ['실리콘', '메쉬', '스판', '코팅', '바이오']; // 브랜드 등록 신청 메일
 
 // 찜: 이 기기 브라우저(localStorage)에만 저장. 로그인·서버 없음
@@ -53,7 +71,7 @@ function toggleLike(p) {
   if (LIKES[p.id]) delete LIKES[p.id];
   else LIKES[p.id] = { kind: KIND, name: p.name, brand: p.brand, image: p.image, price: p.price, url: p.url, at: Date.now() };
   localStorage.setItem(LIKE_KEY, JSON.stringify(LIKES));
-  if (LIKES[p.id]) track('add_to_wishlist', { product_id: p.id, brand: p.brand, color: p.main || '' });
+  if (LIKES[p.id]) track('add_to_wishlist', { product_id: p.id, brand: p.brand, color: p.main || '', price: p.price || undefined });
   document.querySelectorAll(`[data-like="${CSS.escape(p.id)}"]`).forEach((b) => b.classList.toggle('on', liked(p.id)));
   updateLikeCount();
   toast(liked(p.id) ? '찜했어요' : '찜 해제했어요');
@@ -158,8 +176,8 @@ function dots(p) {
 }
 function card(p) {
   return `<button class="card ${p.soldout ? 'sold' : ''}" data-id="${esc(p.id)}">
-    <div class="th"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(p.image)}" alt="" onerror="this.remove()"><div class="fb">이미지는 쇼핑몰에서</div>${p.soldout ? '<span class="so">품절</span>' : ''}<span class="like ${liked(p.id) ? 'on' : ''}" data-like="${esc(p.id)}" role="button" aria-label="찜">${HEART}</span></div>
-    <div class="c-b">${esc(p.brand)}${isSmall(p) ? '<span class="tag">작은 브랜드</span>' : ''}</div>
+    <div class="th"><img loading="lazy" src="${esc(p.image)}" alt="" onerror="this.remove()"><div class="fb">이미지는 쇼핑몰에서</div>${p.soldout ? '<span class="so">품절</span>' : ''}<span class="like ${liked(p.id) ? 'on' : ''}" data-like="${esc(p.id)}" role="button" aria-label="찜">${HEART}</span></div>
+    <div class="c-b">${esc(p.brand)}</div>
     <div class="c-n">${esc(p.name)}</div><div class="c-p">${won(p.price)}</div><div class="c-f">${dots(p)}${KIND === 'suit' ? `<span class="mat">${p.type}${p.cut ? ' · ' + p.cut : ''}</span>` : p.mat ? `<span class="mat">${p.mat}</span>` : ''}</div>
   </button>`;
 }
@@ -167,12 +185,31 @@ function chips(active) {
   $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="#${B()}/"><i class="all"></i>전체</a>` +
     COLORS.map(([c]) => `<a class="chip ${active === c ? 'on' : ''}" href="#${B()}/c/${encodeURIComponent(c)}"><i style="background:${bg(c)}"></i>${c}</a>`).join('');
 }
+function heroPicks() {
+  const want = KIND === 'suit' ? ['빨강', '노랑', '파랑', '분홍', '초록'] : ['노랑', '분홍', '파랑', '주황', '초록'];
+  const used = new Set(), out = [];
+  for (const c of want) {
+    const cand = visible().filter((p) => p.image && !p.soldout && /수모|수영모|캡|cap/i.test(p.name) && p.cols[0] === c && share(p, c) >= 45 && !used.has(p.brand)).sort((a, b) => share(b, c) - share(a, c) || hash('h' + a.id) - hash('h' + b.id));
+    if (cand[0]) { out.push(cand[0]); used.add(cand[0].brand); }
+  }
+  return out;
+}
+function hero() {
+  const v = visible(), n = new Set(v.map((p) => p.brand)).size;
+  return `<section class="hero">
+    <div class="hero-t">
+      <p class="hero-k">오늘의 수코디</p>
+      <h2>수영복 샀으면<br>수모도 맞춰야 수코디 완성</h2>
+    </div>
+    <div class="hero-i">${heroPicks().map((p, i) => `<button class="card hero-p p${i}" data-id="${esc(p.id)}" aria-label="${esc(p.name)}"><img src="${esc(p.image)}" alt="" onerror="this.parentNode.remove()"></button>`).join('')}</div>
+  </section>`;
+}
 function listPage(title, list, c, lead = '') {
   const l = sortList(list, c);
   const sorts = [['rec', '추천순'], ...(c ? [['share', '색 많이 든 순']] : []), ['low', '낮은 가격순'], ['high', '높은 가격순']];
   if (st.sort === 'share' && !c) st.sort = 'rec';
   return `<div class="bar"><h1>${esc(title)}<small>${l.length.toLocaleString()}개</small></h1>
-    <div class="opts"><button class="tg ${st.small ? 'on' : ''}" data-small>작은 브랜드만</button>
+    <div class="opts">
     <select class="tg" id="sort">${sorts.map(([k, t]) => `<option value="${k}" ${st.sort === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
     ${KIND === 'suit'
       ? `<div class="mats"><span>종류</span>${['', ...TYPES].map((m) => `<button class="tg ${st.type === m ? 'on' : ''}" data-type="${m}">${m || '전체'}</button>`).join('')}</div>`
@@ -202,11 +239,54 @@ function likesPage() {
     if (!l.length) return '';
     return `<h2 class="likes-h">${t} <small>${l.length}</small></h2><div class="grid">${l.map(({ id, v, p }) => p && !p.not_cap
       ? card(p).replace('class="card', `data-k="${k}" class="card`)
-      : `<div class="card gone"><div class="th"><img referrerpolicy="no-referrer" src="${esc(v.image)}" alt="" onerror="this.remove()"><span class="so">목록에서 빠짐</span><span class="like on" data-like="${esc(id)}" role="button">${HEART}</span></div><div class="c-b">${esc(v.brand)}</div><div class="c-n">${esc(v.name)}</div><a class="c-p" href="${esc(out(v.url, 'like'))}" data-out="${esc(id)}" data-brand="${esc(v.brand)}" data-place="like" target="_blank" rel="noopener">쇼핑몰에서 확인 ↗</a></div>`).join('')}</div>`;
+      : `<div class="card gone"><div class="th"><img src="${esc(v.image)}" alt="" onerror="this.remove()"><span class="so">목록에서 빠짐</span><span class="like on" data-like="${esc(id)}" role="button">${HEART}</span></div><div class="c-b">${esc(v.brand)}</div><div class="c-n">${esc(v.name)}</div><a class="c-p" href="${esc(out(v.url, 'like'))}" data-out="${esc(id)}" data-brand="${esc(v.brand)}" data-place="like" target="_blank" rel="noopener">쇼핑몰에서 확인 ↗</a></div>`).join('')}</div>`;
   };
   return `<div class="bar"><h1>찜<small>${ids.length}개</small></h1></div>
     <p class="lead">찜은 이 기기 브라우저에만 저장돼요. 다른 기기나 방문 기록을 지우면 사라져요.</p>
     ${ids.length ? sec('cap', '수모') + sec('suit', '수영복') : '<div class="empty">아직 찜한 게 없어요. 상품 사진의 하트를 눌러 보세요.</div>'}`;
+}
+/* 개인정보처리방침 (2026-12-10 초안). 공개 전 운영자 연락처·시행일 채우기 */
+const PRIVACY_DATE = '2026년 12월 11일'; // 공개하는 날로 바꾸기
+function privacy() {
+  const mail = CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : '<b>[운영자 이메일 — 공개 전 입력]</b>';
+  return `<div class="about privacy"><h1>개인정보처리방침</h1>
+  <p class="muted">수꾸(이하 "사이트")는 회원가입이 없고, 이름·전화번호·이메일 같은 개인정보를 직접 받지 않아요. 아래는 사이트를 쓰는 동안 자동으로 생기거나 기기에 저장되는 정보와, 그 처리 방법이에요.</p>
+  <h2>1. 처리하는 정보와 목적</h2>
+  <ul class="policy">
+    <li><b>방문 통계 (Google 애널리틱스)</b>: 방문한 화면, 검색어, 고른 색·필터, 누른 상품과 쇼핑몰 링크, 방문 경로, 접속 기기·브라우저 종류, 대략적인 지역(국가·도시), 쿠키 식별값. 어떤 수모를 많이 찾고 누르는지 알아서 사이트를 고치는 데 써요. 사람을 알아볼 수 있는 정보(이름, IP 원본 등)는 받지 않아요.</li>
+    <li><b>골라줘 투표</b>: 이 브라우저에서 만든 무작위 익명 번호를 한 번 더 암호화(해시)한 값, 올린 투표 내용(수영복·후보 수모·질문), 투표 선택, 신고 사유. 한 사람이 같은 투표에 여러 번 표를 넣지 못하게 하고, 내가 올린 투표를 지울 수 있게 하는 데 써요. 도배를 막으려고 접속 IP도 암호화(해시)한 값으로만 함께 저장하고, 원래 IP는 저장하지 않아요.</li>
+    <li><b>기기에만 저장되는 정보</b>: 찜 목록, 골라줘 익명 번호, 이번 방문에서 본 화면 순서. 이 브라우저 안에만 저장되고 사이트 서버로 보내지 않아요(익명 번호는 해시한 값만 보내요).</li>
+    <li><b>메일 문의</b>: 메일로 연락하시면 보낸 분의 이메일 주소와 내용. 답장과 요청 처리에만 써요.</li>
+  </ul>
+  <h2>2. 보관 기간</h2>
+  <ul class="policy">
+    <li>골라줘 투표와 표, 신고, IP 해시: 투표를 올린 뒤 <b>24시간이 지나면 자동으로 삭제</b>해요. 올린 사람이 언제든 직접 지울 수도 있어요.</li>
+    <li>투표 통계: "빨간 수영복에 흰 수모 몇 표"처럼 누가·어느 투표인지 알 수 없는 합계만 계속 남겨요.</li>
+    <li>방문 통계: Google 애널리틱스 보관 기간 설정(최대 14개월)에 따라 지워져요.</li>
+    <li>메일 문의: 처리가 끝나고 1년 뒤 지워요.</li>
+  </ul>
+  <h2>3. 처리를 맡기거나 국외로 보내는 곳</h2>
+  <ul class="policy">
+    <li><b>Google LLC (미국)</b> — 방문 통계(Google 애널리틱스). 사이트를 볼 때 통계 정보가 Google 서버로 보내져요.</li>
+    <li><b>Supabase Inc. (미국 법인, 서버 위치는 운영 시 지정)</b> — 골라줘 투표 저장.</li>
+    <li><b>GitHub Inc. (미국)</b> — 사이트 파일 호스팅. 접속 기록이 GitHub 서버에 남을 수 있어요.</li>
+  </ul>
+  <p class="muted">이 밖에 개인정보를 다른 곳에 팔거나 넘기지 않아요.</p>
+  <h2>4. 거부하는 방법</h2>
+  <ul class="policy">
+    <li>브라우저 설정에서 쿠키를 막거나, Google 애널리틱스 차단 부가기능을 쓰면 방문 통계가 수집되지 않아요. 사이트는 그대로 쓸 수 있어요.</li>
+    <li>브라우저의 사이트 데이터를 지우면 찜 목록과 익명 번호도 지워져요.</li>
+  </ul>
+  <h2>5. 쇼핑몰로 넘어간 뒤</h2>
+  <p>상품을 누르면 각 브랜드 쇼핑몰로 이동해요. 그 뒤의 구매·결제·회원 정보는 해당 쇼핑몰의 개인정보처리방침을 따르고, 수꾸는 받지 않아요. 쇼핑몰 링크에는 수꾸에서 왔다는 표시(utm 꼬리표)만 붙어요.</p>
+  <h2>6. 만 14세 미만</h2>
+  <p>나이를 묻지 않고, 아이를 알아볼 수 있는 정보도 받지 않아요.</p>
+  <h2>7. 문의·요청</h2>
+  <p>개인정보 관련 문의, 열람·삭제 요청은 ${mail} 로 보내 주세요. 받은 날로부터 10일 안에 처리해요. 개인정보 보호책임자: 수꾸 운영자.</p>
+  <p class="muted">개인정보 침해 신고·상담: 개인정보침해신고센터(국번 없이 118, privacy.kisa.or.kr), 개인정보 분쟁조정위원회(1833-6972, kopico.go.kr)</p>
+  <h2>8. 바뀌는 경우</h2>
+  <p>내용이 바뀌면 이 페이지에 바뀐 날짜와 함께 알려요.</p>
+  <p class="muted">시행일: ${PRIVACY_DATE}</p></div>`;
 }
 function about() {
   const brands = new Set(visible().map((p) => p.brand)).size;
@@ -217,26 +297,26 @@ function about() {
   <ul class="policy">
     <li>각 브랜드 <b>자사 쇼핑몰의 공개 상품 페이지</b>에서 상품명·가격·사진 주소·상품 링크만 가져와요.</li>
     <li>쇼핑몰이 robots.txt로 허용한 곳만, 몰마다 1초 넘는 간격을 두고 천천히 가져와요. 로그인이나 차단 우회는 하지 않아요.</li>
-    <li>사진은 이 사이트에 저장하지 않고 쇼핑몰 원본을 그대로 보여 줘요. 상세 설명은 가져오지 않아요(소재 확인용으로 소재 칸만 읽어요).</li>
+    <li>사진은 이 사이트에 저장하거나 고치지 않고 쇼핑몰 원본을 그대로 보여 줘요. 모델이 입은 사진은 쓰지 않고 상품 사진만 써요. 공유할 때는 사진 없이 링크만 보내요. 상세 설명은 가져오지 않아요(소재 확인용으로 소재 칸만 읽어요).</li>
     <li>스마트스토어 상품은 자동으로 모으지 않아요. 브랜드가 허락한 상품만 직접 올려요.</li>
-    <li>구매·결제·배송은 모두 각 브랜드 쇼핑몰에서 이뤄져요. 수모찾기는 상품을 팔지 않고, 광고비나 판매 수수료도 받지 않아요. 순서도 돈으로 정하지 않아요.</li>
+    <li>구매·결제·배송은 모두 각 브랜드 쇼핑몰에서 이뤄져요. 수꾸는 상품을 팔지 않고, 광고비나 판매 수수료도 받지 않아요. 순서도 돈으로 정하지 않아요.</li>
   </ul>
   <h2>출처</h2>
   <p class="muted">상품마다 원래 쇼핑몰 링크가 달려 있어요. 지금 모은 브랜드는 아래와 같아요.</p>
   <div class="srcs">${[...new Map(visible().map((p) => [p.brand, p.url])).entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko')).map(([b, u]) => { try { return `<a href="${esc(new URL(u).origin)}" target="_blank" rel="noopener">${esc(b)}</a>`; } catch (e) { return esc(b); } }).join(' · ')}</div>
   <h2>빼 주세요 · 고쳐 주세요</h2>
-  <p>브랜드에서 노출을 원하지 않으시면 아래 메일로 알려 주세요. <b>받은 날 바로</b> 목록과 수집 대상에서 빼요. 색이나 정보가 틀렸을 때도 같은 곳으로 알려 주세요.</p>
+  <p>브랜드에서 노출을 원하지 않으시면 아래 메일로 알려 주세요. <b>받은 날 바로</b> 목록과 수집 대상에서 빼요. 골라줘 투표에 쓰인 상품 사진도 함께 내려요. 색이나 정보가 틀렸을 때도 같은 곳으로 알려 주세요.</p>
   <p class="muted">쇼핑몰로 가는 링크에는 어디서 왔는지 알 수 있게 utm 꼬리표(utm_source=sumochatgi)를 달아요. 방문 통계는 Google 애널리틱스로 익명 집계하고, 찜은 이 기기 브라우저에만 저장돼요.</p>
   <h2>브랜드 담당자이신가요?</h2>
   <div class="box">스마트스토어나 인스타에서 수모를 파는 작은 브랜드도 올릴 수 있어요. 브랜드명, 판매 링크, 올려도 되는 수모(사진 사용 허락 포함)를 알려 주시면 허락받은 수모만 등록해요. 빼고 싶을 때도 같은 곳으로 말씀해 주세요. 받은 날 바로 빼요.<br><br>
-  ${CONTACT ? `<a class="buy" href="mailto:${CONTACT}?subject=${encodeURIComponent('[수모찾기] 브랜드 등록 신청')}">메일로 신청하기</a>` : '<span class="muted">신청 메일 주소 준비 중</span>'}</div></div>`;
+  ${CONTACT ? `<a class="buy" href="mailto:${CONTACT}?subject=${encodeURIComponent('[수꾸] 브랜드 등록 신청')}">메일로 신청하기</a>` : '<span class="muted">신청 메일 주소 준비 중</span>'}</div></div>`;
 }
 
 let lastView = '';
 function openSheet(id) {
   const p = ALL.find((x) => x.id === id);
   if (!p) return;
-  if (lastView !== p.id) { lastView = p.id; track('view_item', { product_id: p.id, brand: p.brand, color: p.main || '' }); }
+  if (lastView !== p.id) { lastView = p.id; track('view_item', { product_id: p.id, brand: p.brand, color: p.main || '', price: p.price || undefined, soldout: p.soldout ? 1 : 0 }); }
   const cs = p.fixed ? [[p.main, 100]] : (p.colors || []);
   const sim = [];
   for (const x of sortList(visible().filter((x) => x.main === p.main && x.brand !== p.brand && !x.soldout), p.main)) {
@@ -244,9 +324,9 @@ function openSheet(id) {
     if (sim.length === 8) break;
   }
   $('#sheet').innerHTML = `<div class="sh"><button class="sh-x" data-close aria-label="닫기">✕</button>
-    <div class="sh-body"><div class="sh-img"><img referrerpolicy="no-referrer" src="${esc(p.image)}" alt=""></div>
+    <div class="sh-body"><div class="sh-img"><img src="${esc(p.image)}" alt=""></div>
     <div class="sh-info">
-      <div class="sh-b">${esc(p.brand)}${isSmall(p) ? '<span class="tag">작은 브랜드</span>' : ''}</div>
+      <div class="sh-b">${esc(p.brand)}</div>
       <div class="sh-n">${esc(p.name)}</div><div class="sh-p">${won(p.price)}</div>
       <div class="spec"><span>무늬</span><b>${p.patterns.join(' · ')}</b>${p.themes.length ? `<small>테마 ${p.themes.join(' · ')}</small>` : ''}</div>
       <div class="spec"><span>색 분류</span><b>${p.cols.join(' · ')}</b>${p.fixed ? '<small>검수함</small>' : ''}</div>
@@ -257,10 +337,10 @@ function openSheet(id) {
         ${!p.fixed && p.low_confidence ? '<div class="note">사진으로 판정한 색이라 실제와 다를 수 있어요</div>' : ''}
       </div>
       <div class="buyrow"><button class="likebig ${liked(p.id) ? 'on' : ''}" data-like="${esc(p.id)}" aria-label="찜">${HEART}</button>
-      <a class="buy ${p.soldout ? 'sold' : ''}" href="${esc(out(p.url, 'detail'))}" data-out="${esc(p.id)}" data-brand="${esc(p.brand)}" data-place="detail" target="_blank" rel="noopener">${p.soldout ? '재입고 확인하러 가기' : esc(p.brand) + ' 쇼핑몰에서 보기'}</a></div>
+      <a class="buy ${p.soldout ? 'sold' : ''}" href="${esc(out(p.url, 'detail'))}" data-out="${esc(p.id)}" data-brand="${esc(p.brand)}" data-place="detail" data-price="${p.price || ''}" target="_blank" rel="noopener">${p.soldout ? '재입고 확인하러 가기' : esc(p.brand) + ' 쇼핑몰에서 보기'}</a></div>
       ${p.sellers?.length ? `<div class="sellers">다른 판매처: ${p.sellers.map((s) => `<a href="${esc(out(s.url, 'seller'))}" data-out="${esc(p.id)}" data-brand="${esc(s.brand)}" data-place="seller" target="_blank" rel="noopener">${esc(s.brand)}</a>`).join(', ')}</div>` : ''}
       <div class="meta">${esc((p.collected || '').replaceAll('-', '.'))} 확인 · 가격·재고는 쇼핑몰 기준</div>
-      ${LOCAL ? `<a class="wrong" href="#${B()}/review?id=${encodeURIComponent(p.id)}">색이 달라요</a>` : (CONTACT ? `<a class="wrong" href="mailto:${CONTACT}?subject=${encodeURIComponent('[수모찾기] 색이 달라요 ' + p.brand + ' ' + p.name)}">색이 달라요</a>` : '')}
+      ${LOCAL ? `<a class="wrong" href="#${B()}/review?id=${encodeURIComponent(p.id)}">색이 달라요</a>` : (CONTACT ? `<a class="wrong" href="mailto:${CONTACT}?subject=${encodeURIComponent('[수꾸] 색이 달라요 ' + p.brand + ' ' + p.name)}">색이 달라요</a>` : '')}
     </div></div>
     ${sim.length ? `<div class="similar"><div class="sec-t">같은 ${p.main} · 다른 브랜드</div><div class="hs">${sim.map(card).join('')}</div></div>` : ''}
   </div>`;
@@ -300,7 +380,7 @@ function rvCard(p, i) {
   const k = stateOf(p);
   const now = p.cols;
   return `<div class="rv ${k ? 'done-' + k : ''} ${i === rv.cur ? 'cur' : ''}" data-i="${i}" tabindex="-1">
-    <div class="th"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(p.image)}" alt=""></div>
+    <div class="th"><img loading="lazy" src="${esc(p.image)}" alt=""></div>
     <div class="rv-p"><i style="background:${bg(p.pred)}"></i>${p.pred_base ? `${p.pred_base} 바탕 · ${p.pred} 그림` : p.pred}<small>${(p.colors || []).map((x) => x[0] + x[1]).join(' ')}</small></div>
     <div class="rv-n">${esc(p.brand)} · ${esc(p.name)}</div>
     <div class="rv-in">들어가는 색: <b>${p.cols.join(' · ')}</b></div>
@@ -398,19 +478,36 @@ let lastRoute = '', lastSearch = '';
 function route() {
   const h = decodeURIComponent(location.hash.slice(1) || '/');
   let [path, qs] = h.split('?');
+  if (path.startsWith('/suit')) { location.replace('#/'); return; } // 수영복 탭 숨김(2026-12-08)
   const kind = path.startsWith('/suit') ? 'suit' : 'cap';
   if (kind === 'suit') path = path.slice(5) || '/';
   if (kind !== KIND) { KIND = kind; ALL = KIND === 'suit' ? SUITS : CAPS; st.mat = ''; st.type = ''; st.pat = ''; st.theme = ''; rv.cur = 0; }
   document.querySelectorAll('.kind a').forEach((a) => a.classList.toggle('on', a.dataset.k === KIND));
   $('#q').placeholder = KIND === 'suit' ? '색이나 브랜드로 수영복 찾기' : '색이나 브랜드로 수모 찾기';
   const params = new URLSearchParams(qs || '');
+  document.body.classList.toggle('vote-mode', path.startsWith('/vote'));
+  document.querySelectorAll('.hd-vote').forEach((x) => x.classList.toggle('on', path.startsWith('/vote')));
+  if (path.startsWith('/vote')) { // 골라줘 (vote.js)
+    jn({ list: 'vote' });
+    if (KIND + path !== lastRoute) { lastRoute = KIND + path; track('page_vote', { path }); }
+    $('#heroSlot').innerHTML = ''; closeSheet(); window.scrollTo(0, 0);
+    if (path !== '/vote/new') $('#view').innerHTML = '<div class="empty">불러오는 중</div>';
+    setChipTop(); votePage(path); return;
+  }
   let html, active = '';
   const pv = KIND + path + (params.get('q') || '');
-  if (pv !== lastRoute) { lastRoute = pv; if (path.startsWith('/c/')) track('select_color', { color: path.slice(3) }); }
+  if (pv !== lastRoute) {
+    lastRoute = pv;
+    const c0 = path.startsWith('/c/') ? decodeURIComponent(path.slice(3)) : '';
+    if (c0) { jn({ color: c0, list: 'color:' + c0 }); track('select_color', { color: c0 }); }
+    else if (path === '/') jn({ list: 'home' });
+    else if (path === '/like' || path === '/likes') jn({ list: 'like' });
+    else if (path !== '/search') jn({ list: path.slice(1, 40) });
+  }
   if (path.startsWith('/c/')) { active = path.slice(3); html = listPage(active + ' ' + NOUN(), visible().filter((p) => inColor(p, active)), active); }
   else if (path === '/search') {
     const q = params.get('q') || ''; $('#q').value = q;
-    if (q && lastSearch !== KIND + q) { lastSearch = KIND + q; track('search', { search_term: q }); }
+    if (q && lastSearch !== KIND + q) { lastSearch = KIND + q; jn({ search: q, list: 'search:' + q.slice(0, 40) }); track('search', { search_term: q }); }
     const { colors, mat, words } = parseQuery(q);
     const th = THEMES.filter(([, r]) => r.test(q)).map(([k]) => k), pt = PATTERNS.filter(([, r]) => r.test(q)).map(([k]) => k);
     let l = visible().filter((p) => colors.every((c) => inColor(p, c)) && (!mat || p.mat === mat));
@@ -419,11 +516,15 @@ function route() {
     html = listPage(`'${q}' 검색 결과`, l, colors[0], colors.length ? `색: ${colors.join(', ')}${words.length ? ' · 단어: ' + words.join(' ') : ''}` : '');
   }
   else if (path === '/about') html = about();
+  else if (path === '/privacy') html = privacy();
   else if (path === '/likes') html = likesPage();
   else if (path === '/review' && LOCAL) html = reviewPage(params);
-  else html = listPage('전체 ' + NOUN(), visible(), '', `자사몰 ${new Set(visible().map((p) => p.brand)).size}곳의 ${NOUN()}을 색깔별로 모았어요. 위에서 색을 골라 보세요.${KIND === 'suit' ? ' 수영복은 모델 착용 사진이 많아서 색 판정이 수모보다 덜 정확해요.' : ''}`);
+  else html = listPage('전체 ' + NOUN(), visible(), '', KIND === 'suit' ? '수영복은 모델 착용 사진이 많아서 색 판정이 수모보다 덜 정확해요.' : '');
   chips(active);
+  const home = !['/about', '/privacy', '/likes', '/review'].includes(path); // 검색·색 결과에도 배너 (2026-12-08)
+  $('#heroSlot').innerHTML = home ? hero() : '';
   $('#view').innerHTML = html;
+  setChipTop();
   if (params.get('item')) openSheet(params.get('item')); else closeSheet();
 }
 
@@ -448,6 +549,12 @@ document.addEventListener('click', (e) => {
   const c = e.target.closest('.card');
   if (c && c.classList.contains('gone')) return;
   if (c && c.dataset.k && c.dataset.k !== KIND) { location.hash = (c.dataset.k === 'suit' ? '/suit' : '') + '/?item=' + c.dataset.id; return; }
+  if (c) {
+    const grid = c.parentElement, pos = grid ? [...grid.querySelectorAll(':scope > .card')].indexOf(c) + 1 : 0;
+    const from = c.classList.contains('hero-p') ? 'hero' : c.closest('.similar') ? 'similar' : (JN.list === 'like' ? 'like' : 'list');
+    jn({ from, pos });
+    track('select_item', { product_id: c.dataset.id, item_from: from, item_pos: pos });
+  }
   if (c) { const [path, qs] = (location.hash.slice(1) || '/').split('?'); const ps = new URLSearchParams(qs || ''); ps.set('item', c.dataset.id); location.hash = path + '?' + ps; return; }
   if (e.target.closest('[data-close]') || e.target.id === 'sheet') { const [path, qs] = (location.hash.slice(1) || '/').split('?'); const ps = new URLSearchParams(qs || ''); ps.delete('item'); location.hash = path + (ps.toString() ? '?' + ps : ''); return; }
   if (e.target.closest('[data-small]')) { st.small = !st.small; if (st.small) track('use_filter', { filter_type: '작은 브랜드만', filter_value: 'on' }); st.limit = 40; route(); return; }
@@ -481,10 +588,11 @@ Promise.all([
   fetch('data/overrides.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   fetch('data/materials.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   fetch('data/aside_labels.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-]).then(([p, su, b, o, m, al]) => {
+  fetch('data/suit_photo.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+]).then(([p, su, b, o, m, al, sp]) => {
   OV = o; MAT = m; AL = al; BR = Object.fromEntries(b.map((x) => [x.brand, x]));
   const prep = (arr) => arr.map((x) => ({ ...x, pred: x.pred || x.main, pred_base: x.pred_base !== undefined ? x.pred_base : x.base }));
-  CAPS = prep(p); SUITS = prep(su);
+  CAPS = prep(p); SUITS = prep(su).map((x) => ({ ...x, photo_ok: !!(sp[x.id] && sp[x.id].model === false) }));
   CAPS.forEach(applyOv); SUITS.forEach(applyOv);
   CAPS.forEach(tagItem); SUITS.forEach(tagItem);
   ALL = CAPS;
@@ -493,3 +601,6 @@ Promise.all([
   updateLikeCount();
   route();
 }).catch(() => { $('#view').innerHTML = '<div class="empty">목록을 못 불러왔어요</div>'; });
+
+function setChipTop() { document.documentElement.style.setProperty('--hdh', document.querySelector('.hd').offsetHeight + 'px'); }
+window.addEventListener('resize', setChipTop);

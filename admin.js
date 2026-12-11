@@ -23,7 +23,7 @@ function saved() {
 function initClient() {
   if (tokenClient || !window.google?.accounts?.oauth2) return;
   tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: CLIENT_ID, scope: SCOPE, hint: 'k132406@gmail.com',
+    client_id: CLIENT_ID, scope: SCOPE, // 공개 사이트라 개인 메일 힌트는 넣지 않음
     callback: (r) => {
       if (r.error) { showLogin('로그인이 취소됐거나 실패했어요: ' + r.error); return; }
       token = r.access_token;
@@ -34,7 +34,7 @@ function initClient() {
 }
 function login() { initClient(); if (tokenClient) tokenClient.requestAccessToken({ prompt: token ? '' : 'consent' }); }
 function showLogin(err) {
-  $('#app').innerHTML = `<div class="login"><h2>수모찾기 대시보드</h2>
+  $('#app').innerHTML = `<div class="login"><h2>수꾸 대시보드</h2>
     ${err ? `<div class="err">${esc(err)}</div>` : ''}
     <p>GA4 권한이 있는 구글 계정(어기)으로 로그인하면<br>방문·클릭·이동 숫자를 볼 수 있어요.</p>
     <button class="btn pri" id="login">구글로 로그인</button></div>`;
@@ -113,7 +113,7 @@ function bars(rows, key, val, opt = {}) {
   return `<div class="bars">${rows.map((r) => {
     const k = r[key];
     let label = esc(opt.label ? opt.label(r) : k), pre = '';
-    if (opt.product) { const p = prod(k); label = p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.label)}</a>` : esc(p.label); if (p.img) pre = `<img src="${esc(p.img)}" referrerpolicy="no-referrer" alt="">`; }
+    if (opt.product) { const p = prod(k); label = p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.label)}</a>` : esc(p.label); if (p.img) pre = `<img src="${esc(p.img)}" alt="">`; }
     if (opt.color) pre = `<i style="background:${HEX[k] || '#ddd'}"></i>`;
     return `<div class="bar"><span class="f" style="width:${Math.max(4, (r[val] / max) * 100)}%"></span><span class="n">${pre}${label}</span><span class="c">${fmt(r[val])}</span></div>`;
   }).join('')}</div>`;
